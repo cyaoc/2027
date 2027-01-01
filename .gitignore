@@ -1,0 +1,18 @@
+.DS_Store
+
+# Installed tools: restore with `npm ci`
+src/node_modules/
+
+# Build output: the published copies are index.html and app.js at the top
+src/2027.html
+src/web/
+
+# Screenshots from the self-check
+src/shots/
+
+# Pages saved for friends carry their names
+src/gifts/
+
+# From the original project and no longer used here: the hand-gesture runtime and model
+src/vendor/mediapipe/
+src/vendor/hand_landmarker.task

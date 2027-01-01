@@ -1,0 +1,16 @@
+{
+  "name": "newyear-2027",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "2027 New Year's Eve fireworks greeting page, adapted from flight-to-2027",
+  "license": "CC-BY-NC-SA-4.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.64.1"
+  }
+}
