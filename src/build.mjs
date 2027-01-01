@@ -5,7 +5,8 @@
 import { build } from 'esbuild';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const REPO = 'gh/cyaoc/2027';
+// In CI this is the repository being published, so a fork serves its own copy.
+const REPO = 'gh/' + (process.env.GITHUB_REPOSITORY || 'cyaoc/2027');
 const commit = process.argv[2];
 
 const out = await build({

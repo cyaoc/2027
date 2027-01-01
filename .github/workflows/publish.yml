@@ -1,0 +1,95 @@
+# Check the page, bundle it, put the script where jsDelivr can fetch it, then publish the site.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', '.github/workflows/publish.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # The self-check draws the whole show in a headless browser, with the graphics flags of macOS.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+      - run: npm ci
+      - run: npx playwright-core install chromium
+      - run: node build.mjs "$GITHUB_SHA"
+      - run: node check.mjs shots
+      - run: node check.mjs shots phone
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the bundled script to the dist branch
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+      - run: npm ci
+        working-directory: src
+      - name: Bundle the script
+        run: node build.mjs
+        working-directory: src
+      - name: Put the script on the dist branch
+        id: dist
+        run: |
+          # jsDelivr serves only what is in the repository, and the page names the exact commit to fetch.
+          # An unchanged script adds no commit, so the page keeps pointing at the one already cached.
+          dir="$RUNNER_TEMP/dist"
+          if git fetch --depth=1 origin dist; then
+            git worktree add -B dist "$dir" FETCH_HEAD
+          else
+            git worktree add --orphan -b dist "$dir"
+          fi
+          cp src/web/app.js "$dir/app.js"
+          cd "$dir"
+          git add app.js
+          git diff --cached --quiet || git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "build: app.js from $GITHUB_SHA"
+          git push origin dist
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Build the page for that commit
+        run: node build.mjs "${{ steps.dist.outputs.commit }}"
+        working-directory: src
+      - name: Wait until every mirror serves this script
+        run: |
+          # The page must not go live before the script it points at can be fetched.
+          want=$(sha256sum src/web/app.js | cut -d' ' -f1)
+          for url in $(grep -o 'https://[a-z]*\.jsdelivr\.net/[^"]*' src/web/index.html); do
+            for try in 1 2 3 4 5 6; do
+              got=$(curl -fsSL --compressed --max-time 60 "$url" | sha256sum | cut -d' ' -f1)
+              [ "$got" = "$want" ] && break
+              sleep 10
+            done
+            [ "$got" = "$want" ] || { echo "::error::$url does not serve this build"; exit 1; }
+            echo "ok $url"
+          done
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: src/web
+      - id: deploy
+        uses: actions/deploy-pages@v5

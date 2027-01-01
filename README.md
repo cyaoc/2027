@@ -58,30 +58,29 @@ node check.mjs shots phone              # 手机尺寸
 
 | 路径 | 内容 |
 | :--- | :--- |
-| [`index.html`](index.html)、[`app.js`](app.js) | 线上正在用的成品，由 `src/` 构建而来 |
 | [`src/index.html`](src/index.html)、[`src/css/`](src/css)、[`src/js/`](src/js) | 页面、样式和程序 |
 | [`src/assets/`](src/assets) | 音乐和天际线图片 |
 | [`src/vendor/three/`](src/vendor/three) | three.js |
 | [`src/build.mjs`](src/build.mjs)、[`src/check.mjs`](src/check.mjs) | 打包脚本和自检脚本 |
+| [`.github/workflows/publish.yml`](.github/workflows/publish.yml) | 发布流程 |
+| `dist` 分支 | 打包好的脚本，由发布流程写入，供 jsDelivr 取用；不用手动改 |
 
 ### 发布到线上
 
+往 `main` 推送就会自动发布。只要改动涉及 `src/`，[发布流程](.github/workflows/publish.yml)会依次：
+
+1. 在 GitHub 的 Mac 机器上跑一遍自检，不通过就不发布；
+2. 打包，把脚本 `app.js` 放到 `dist` 分支；
+3. 确认 jsDelivr 的三个域名发出来的脚本和刚打包的一致；
+4. 把首页发布到 GitHub Pages。
+
 线上版是两个文件：一个 30 KB 的小网页 `index.html`，和装着音乐、图片、程序的 `app.js`。小网页按顺序向 jsDelivr 的三个域名要 `app.js`，哪个出错或 5 秒没动静就换下一个，都不行再用本站自己的那份。
 
-小网页里钉的是 `app.js` 所在的提交号，所以发布分两步：
+jsDelivr 只能取仓库里已有的文件，所以打包好的脚本要放进仓库；放在单独的 `dist` 分支，是为了让 `main` 里只有源码。小网页里钉的是脚本在 `dist` 分支上的提交号，脚本没变化时不会产生新的提交。
 
-```bash
-# 1. 先把脚本推上去，得到提交号
-cp src/web/app.js app.js
-git add app.js && git commit -m "更新脚本" && git push
+GitHub 的机器显卡弱，那里的自检是在最低画质档下通过的；想看全画质的效果，请在自己的电脑上跑自检。
 
-# 2. 用这个提交号重新构建，再把小网页推上去
-(cd src && node build.mjs "$(git rev-parse HEAD)")
-cp src/web/index.html index.html
-git add index.html && git commit -m "更新首页" && git push
-```
-
-放到你自己的仓库时，先把 [`src/build.mjs`](src/build.mjs) 里的 `REPO` 改成你的仓库。
+放到你自己的仓库：fork 之后在 Settings → Pages 里把 Source 选成“GitHub Actions”，再推送一次即可。
 
 ## 为什么线上版拆成两个文件
 
